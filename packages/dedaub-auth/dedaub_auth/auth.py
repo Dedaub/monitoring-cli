@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import secrets
 import time
 from collections.abc import Callable
 from typing import NamedTuple
@@ -45,18 +47,40 @@ def _revoke_url(profile: Profile) -> str:
     return f"{profile.oidc_host}/realms/{profile.realm}/protocol/openid-connect/revoke"
 
 
+def _pkce_pair() -> tuple[str, str]:
+    """A PKCE code verifier and its S256 challenge (RFC 7636)."""
+    verifier = secrets.token_urlsafe(64)  # 86 characters, within 43..128
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
+
+
 def start_device_flow(profile: Profile) -> dict:
+    """Start the device flow. Keycloak requires PKCE (S256) on the client, also
+    for the device authorization request: without it the request fails with 400
+    "Missing parameter: code_challenge_method". The returned dict carries the
+    verifier under "code_verifier"; pass it to `poll_token`."""
+    verifier, challenge = _pkce_pair()
     resp = httpx.post(
         _device_url(profile),
-        data={"client_id": profile.client_id, "scope": _SCOPE},
+        data={
+            "client_id": profile.client_id,
+            "scope": _SCOPE,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
         timeout=30,
     )
     resp.raise_for_status()
-    return resp.json()
+    return {**resp.json(), "code_verifier": verifier}
 
 
 def poll_token(
-    profile: Profile, device_code: str, interval: int, expires_in: int = 600
+    profile: Profile,
+    device_code: str,
+    interval: int,
+    expires_in: int = 600,
+    code_verifier: str | None = None,
 ) -> str:
     deadline = time.monotonic() + expires_in
     while time.monotonic() < deadline:
@@ -68,6 +92,7 @@ def poll_token(
                     "grant_type": _DEVICE_GRANT,
                     "device_code": device_code,
                     "client_id": profile.client_id,
+                    **({"code_verifier": code_verifier} if code_verifier else {}),
                 },
                 timeout=30,
             )

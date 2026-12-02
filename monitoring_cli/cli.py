@@ -366,6 +366,7 @@ def login(
             flow["device_code"],
             interval=flow.get("interval", 5),
             expires_in=flow.get("expires_in", 600),
+            code_verifier=flow.get("code_verifier"),
         )
     except DeviceFlowExpiredError:
         err.print("Login timed out. Please try again.")

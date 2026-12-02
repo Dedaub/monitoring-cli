@@ -1,5 +1,7 @@
 import base64
+import hashlib
 import json
+from urllib.parse import parse_qs
 
 import httpx
 import pytest
@@ -325,3 +327,35 @@ def test_token_manager_sends_current_refresh_token():
 def test_token_manager_without_refresh_token_is_session_expired():
     with pytest.raises(SessionExpiredError):
         TokenManager(_profile(None)).get()
+
+
+@respx.mock
+def test_start_device_flow_sends_pkce_s256(monkeypatch):
+    route = respx.post(DEVICE_URL).mock(
+        return_value=httpx.Response(200, json={"device_code": "d"})
+    )
+    flow = start_device_flow(PROFILE)
+    body = parse_qs(route.calls.last.request.content.decode())
+    verifier = flow["code_verifier"]
+    assert 43 <= len(verifier) <= 128
+    assert body["code_challenge_method"] == ["S256"]
+    expected = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        .rstrip(b"=")
+        .decode()
+    )
+    assert body["code_challenge"] == [expected]
+    assert "code_verifier" not in body
+
+
+@respx.mock
+def test_poll_token_sends_code_verifier(monkeypatch):
+    monkeypatch.setattr("dedaub_auth.auth.time.sleep", lambda _: None)
+    route = respx.post(TOKEN_URL).mock(
+        return_value=httpx.Response(
+            200, json={"access_token": "a", "refresh_token": "r"}
+        )
+    )
+    poll_token(PROFILE, "dev-code-123", interval=1, code_verifier="v" * 43)
+    body = parse_qs(route.calls.last.request.content.decode())
+    assert body["code_verifier"] == ["v" * 43]
