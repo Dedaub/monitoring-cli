@@ -63,7 +63,7 @@ wheels = [
 
 [[package]]
 name = "dedaub-auth"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "packages/dedaub-auth" }
 dependencies = [
     { name = "httpx" },
@@ -74,7 +74,7 @@ requires-dist = [{ name = "httpx", specifier = ">=0.27.0,<0.28" }]
 
 [[package]]
 name = "dedaub-skills"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "packages/dedaub-skills" }
 
 [[package]]
@@ -174,7 +174,7 @@ wheels = [
 
 [[package]]
 name = "monitoring-cli"
-version = "0.10.0"
+version = "0.10.1"
 source = { editable = "." }
 default-groups = ["dev", "lint"]
 dependencies = [

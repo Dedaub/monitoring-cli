@@ -1,6 +1,6 @@
 [project]
 name = "dedaub-auth"
-version = "0.1.0"
+version = "0.1.1"
 description = "Dedaub login (Keycloak device flow, token refresh) and the credentials file shared by the Dedaub CLIs."
 requires-python = ">=3.13,<3.14"
 dependencies = ["httpx>=0.27.0,<0.28"]
